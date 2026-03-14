@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>確率を求めよう！</title>
+    <style>
+        /* =========================================
+           カラーパレット・基本設定
+        ========================================= */
+        :root {
+            --primary: #FF9F1C;   /* 元気なオレンジ */
+            --primary-dark: #e08e18;
+            --secondary: #2EC4B6; /* 知的なエメラルドグリーン */
+            --secondary-dark: #249e93;
+            --danger: #EF476F;    /* アクセントの赤 */
+            --bg-color: #CBF3F0;  /* 優しい背景色（薄い水色） */
+            --text-main: #2B2D42; /* 濃紺（読みやすい文字色） */
+            --white: #FFFFFF;
+            --locked: #A0AAB2;    /* ロック中の色 */
+            --font-main: 'Hiragino Maru Gothic ProN', 'Rounded M+ 1c', 'Noto Sans JP', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 500px;
+            background-color: var(--white);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        /* =========================================
+           ヘッダー
+        ========================================= */
+        header {
+            background-color: var(--secondary);
+            color: var(--white);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .header-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .icon-btn {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid var(--white);
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.3rem;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .icon-btn:active { transform: scale(0.9); }
+
+        /* =========================================
+           画面共通
+        ========================================= */
+        .screen {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            background-image: radial-gradient(#CBF3F0 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-color: var(--white);
+            animation: fadeIn 0.3s ease;
+        }
+        .screen.active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* =========================================
+           1. マップ画面
+        ========================================= */
+        .map-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 30px;
+            padding-top: 20px;
+            flex: 1;
+        }
+
+        .stage-node {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background-color: var(--white);
+            border: 6px solid var(--locked);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--locked);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 5px 0 #d0d0d0;
+            z-index: 2;
+        }
+
+        .stage-node.unlocked {
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 5px 0 var(--primary-dark);
+        }
+        .stage-node.unlocked:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 var(--primary-dark);
+        }
+        .stage-node.cleared { background-color: #FFF3E0; }
+
+        .path-line {
+            width: 8px;
+            height: 40px;
+            background-color: var(--locked);
+            margin: -5px 0;
+            z-index: 1;
+        }
+        .path-line.unlocked { background-color: var(--primary); }
+
+        .star-icon {
+            position: absolute;
+            top: -15px;
+            right: -5px;
+            font-size: 1.5rem;
+            color: #FFD166;
+            text-shadow: 0 2px 0 #e0aa18;
+            display: none;
+        }
+        .stage-node.cleared .star-icon { display: block; animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        /* =========================================
+           2. クイズ画面
+        ========================================= */
+        .quiz-header {
+            text-align: center;
+            font-weight: bold;
+            color: var(--secondary-dark);
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .question-card {
+            background: var(--white);
+            border: 4px solid var(--secondary);
+            border-radius: 20px;
+            padding: 25px 15px;
+            text-align: center;
+            box-shadow: 0 8px 0 rgba(46, 196, 182, 0.2);
+            margin-bottom: 30px;
+            word-wrap: break-word;
+        }
+
+        .question-visual {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            line-height: 1.3;
+        }
+
+        .question-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            font-weight: bold;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .option-btn {
+            background: var(--white);
+            border: 3px solid var(--primary);
+            color: var(--primary-dark);
+            border-radius: 15px;
+            padding: 10px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0 var(--primary-dark);
+            transition: transform 0.1s, box-shadow 0.1s, background 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 80px;
+        }
+        .option-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 var(--primary-dark);
+            background: #FFF9F2;
+        }
+
+        /* 分数を綺麗に表示するCSS */
+        .frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            line-height: 1.2;
+            margin: 0 0.2em;
+            font-size: 0.9em;
+        }
+        .frac > span:first-child { 
+            border-bottom: 3px solid currentColor; 
+            padding: 0 0.3em; 
+            margin-bottom: 2px;
+        }
+        .frac > span:last-child { 
+            padding: 0 0.3em; 
+            margin-top: 2px;
+        }
+
+        /* =========================================
+           オーバーレイ・アニメーション（フィードバック）
+        ========================================= */
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        #overlay.show { opacity: 1; pointer-events: auto; }
+
+        .modal {
+            background: var(--white);
+            padding: 30px 25px;
+            border-radius: 20px;
+            text-align: center;
+            width: 85%;
+            max-width: 380px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.8);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #overlay.show .modal { transform: scale(1); }
+
+        .modal-emoji { font-size: 4rem; margin-bottom: 5px; display: block; }
+        .modal-text { font-size: 1.6rem; font-weight: bold; margin-bottom: 15px; }
+
+        /* 解説エリアのスタイル */
+        .modal-explanation {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            text-align: left;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            color: #495057;
+            border-left: 5px solid var(--secondary);
+            display: none; /* 結果画面では非表示 */
+        }
+        .modal-explanation b {
+            color: var(--secondary-dark);
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .btn-next {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 12px;
+            box-shadow: 0 5px 0 var(--primary-dark);
+            width: 100%;
+            cursor: pointer;
+        }
+        .btn-next:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 var(--primary-dark);
+        }
+
+        /* 紙吹雪アニメーション */
+        .confetti {
+            position: absolute;
+            top: -20px;
+            width: 12px; height: 12px;
+            z-index: 90;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+        @keyframes pop {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        /* 画面揺れ（不正解時） */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        .shake { animation: shake 0.4s; }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- ヘッダー -->
+    <header>
+        <div class="icon-btn" onclick="goHome()" title="ホームに戻る">🏠</div>
+        <div class="header-title" id="header-title">ステージマップ</div>
+        <div style="width: 44px;"></div>
+    </header>
+
+    <!-- 1. マップ画面 -->
+    <div id="screen-map" class="screen active">
+        <div class="map-wrapper" id="map-nodes">
+            <!-- JSで動的にマップを生成 -->
+        </div>
+    </div>
+
+    <!-- 2. クイズ画面 -->
+    <div id="screen-quiz" class="screen">
+        <div class="quiz-header">
+            <div id="quiz-subtitle">Stage 1: コインの基本</div>
+            <div id="quiz-progress" style="color: var(--primary); font-size: 1.1rem; margin-top: 5px;">(1/5問)</div>
+        </div>
+        
+        <div class="question-card" id="q-card">
+            <div class="question-visual" id="q-visual">🪙</div>
+            <div class="question-text" id="q-text">問題文がここに入ります</div>
+        </div>
+        
+        <div class="options-grid" id="options-area">
+            <!-- JSで動的に選択肢を生成 -->
+        </div>
+    </div>
+
+    <!-- フィードバック用オーバーレイ -->
+    <div id="overlay">
+        <div class="modal">
+            <span class="modal-emoji" id="res-emoji">🎉</span>
+            <div class="modal-text" id="res-text">せいかい！</div>
+            
+            <!-- 解説エリア -->
+            <div class="modal-explanation" id="res-explanation">
+                <b>【解説】</b><br>
+                <span id="explanation-text">ここに解説が入ります。</span>
+            </div>
+
+            <button class="btn-next" onclick="closeOverlay()" id="res-btn">次へ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =========================================
+    // ユーティリティ（計算・描画）
+    // =========================================
+
+    function getGCD(a, b) {
+        return b === 0 ? a : getGCD(b, a % b);
+    }
+
+    function simplifyFrac(n, d) {
+        if (n === 0) return { num: 0, den: 1 };
+        const gcd = getGCD(n, d);
+        return { num: n / gcd, den: d / gcd };
+    }
+
+    function formatFracHTML(n, d) {
+        if (n === 0) return `<span>0</span>`;
+        if (n === d) return `<span>1</span>`;
+        if (d === 1) return `<span>${n}</span>`;
+        return `<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+    }
+
+    // =========================================
+    // 問題データ定義（中学2〜3年向け）
+    // =========================================
+    
+    const STAGE_TITLES = {
+        1: "硬貨の確率",
+        2: "2つのサイコロ",
+        3: "同時に取り出す玉",
+        4: "じゃんけん・くじ・トランプ",
+        5: "確率の応用問題"
+    };
+
+    // 各ステージ5問（すべて解説付き）
+    const STAGE_QUESTIONS = {
+        1: [
+            { visual: "🪙🪙", text: "2枚の硬貨を同時に投げます。<br>2枚とも「表」になる確率は？", correctNum: 1, correctDen: 4, 
+              explanation: "2枚の硬貨の出方は「表表」「表裏」「裏表」「裏裏」の4通りあります。そのうち「表表」となるのは1通りだけなので、確率は1/4となります。樹形図をかくと分かりやすいですよ。" },
+            { visual: "🪙🪙", text: "2枚の硬貨を同時に投げます。<br>1枚が「表」で、もう1枚が「裏」になる確率は？", correctNum: 1, correctDen: 2, 
+              explanation: "2枚の硬貨の出方は全部で4通りあります。そのうち、1枚が表で1枚が裏になるのは「表裏」「裏表」の2通りです。したがって、確率は2/4となり、約分して1/2になります。" },
+            { visual: "🪙🪙🪙", text: "3枚の硬貨を同時に投げます。<br>すべて「表」になる確率は？", correctNum: 1, correctDen: 8, 
+              explanation: "3枚の硬貨の出方は 2×2×2 = 8通りあります。そのうち、すべて表になるのは「表表表」の1通りだけです。したがって、確率は1/8となります。" },
+            { visual: "🪙🪙🪙", text: "3枚の硬貨を同時に投げます。<br>「表」が1枚だけ出る確率は？", correctNum: 3, correctDen: 8, 
+              explanation: "3枚の出方は全部で8通り。表が1枚だけになるのは「表裏裏」「裏表裏」「裏裏表」の3通りです。それぞれの硬貨が区別できることに注意しましょう。確率は3/8になります。" },
+            { visual: "🪙🪙🪙", text: "3枚の硬貨を同時に投げます。<br>「少なくとも1枚」は表になる確率は？", correctNum: 7, correctDen: 8, 
+              explanation: "「少なくとも〜」とある場合は、「すべて裏」になる確率を1から引くのが簡単です。すべて裏（裏裏裏）になるのは1通りなので、それ以外は8-1=7通り。よって確率は7/8です。" }
+        ],
+        2: [
+            { visual: "🎲🎲", text: "大小2つのサイコロを同時に振ります。<br>出る目の「和」が7になる確率は？", correctNum: 6, correctDen: 36, 
+              explanation: "大小2つのサイコロの目の出方は 6×6=36通りです。和が7になるのは (1,6),(2,5),(3,4),(4,3),(5,2),(6,1) の6通り。確率は 6/36 となり、約分して 1/6 になります。" },
+            { visual: "🎲🎲", text: "2つのサイコロを同時に振ります。<br>出る目の「和」が10以上になる確率は？", correctNum: 6, correctDen: 36, 
+              explanation: "目の出方は全部で36通り。和が10以上になるのは、和が10(3通り)、11(2通り)、12(1通り)の合計6通りあります。したがって確率は 6/36 となり、約分して 1/6 です。" },
+            { visual: "🎲🎲", text: "2つのサイコロを同時に振ります。<br>「ゾロ目（同じ目）」になる確率は？", correctNum: 6, correctDen: 36, 
+              explanation: "目の出方は全部で36通り。ゾロ目（同じ目）になるのは (1,1),(2,2),(3,3),(4,4),(5,5),(6,6) の6通りあります。よって確率は 6/36 となり、約分して 1/6 となります。" },
+            { visual: "🎲🎲", text: "2つのサイコロを同時に振ります。<br>出る目の「積」が奇数になる確率は？", correctNum: 9, correctDen: 36, 
+              explanation: "かけ算の答え（積）が奇数になるのは、「奇数×奇数」のときだけです。サイコロの奇数は1,3,5の3通りずつなので、3×3=9通り。確率は 9/36 となり、約分して 1/4 となります。" },
+            { visual: "🎲🎲", text: "2つのサイコロを同時に振ります。<br>出る目の「積」が12になる確率は？", correctNum: 4, correctDen: 36, 
+              explanation: "目の出方は全部で36通り。積が12になる組み合わせは (2,6), (3,4), (4,3), (6,2) の4通りあります。したがって確率は 4/36 となり、約分して 1/9 になります。" }
+        ],
+        3: [
+            { visual: "🔴🔴🔴<br>⚪⚪", text: "袋の中に赤玉3個、白玉2個が入っています。<br>同時に2個取り出すとき、<br>「2個とも赤玉」になる確率は？", correctNum: 3, correctDen: 10, 
+              explanation: "全部で5個の玉から2個を選ぶ組み合わせは (5×4)/(2×1) = 10通りです。赤玉3個から2個を選ぶのは3通りなので、確率は 3/10 になります。樹形図でも確認できます。" },
+            { visual: "🔴🔴🔴<br>⚪⚪", text: "袋の中に赤玉3個、白玉2個が入っています。<br>同時に2個取り出すとき、<br>「赤と白が1個ずつ」になる確率は？", correctNum: 6, correctDen: 10, 
+              explanation: "全体の選び方は10通り。赤玉(3個)から1個、白玉(2個)から1個を選ぶ組み合わせは 3×2 = 6通りあります。したがって確率は 6/10 となり、約分して 3/5 になります。" },
+            { visual: "🔴🔴🔴<br>⚪⚪", text: "袋の中に赤玉3個、白玉2個が入っています。<br>同時に2個取り出すとき、<br>「2個とも白玉」になる確率は？", correctNum: 1, correctDen: 10, 
+              explanation: "全体の選び方は10通り。白玉は2個しかないので、2個とも白玉になる選び方は、その2個を選ぶ1通りしかありません。したがって、確率はそのまま 1/10 となります。" },
+            { visual: "🔴🔴🔴🔴<br>⚪⚪⚪", text: "赤玉4個、白玉3個から同時に2個取り出します。<br>「2個とも同じ色」になる確率は？", correctNum: 9, correctDen: 21, 
+              explanation: "全部で7個から2個選ぶのは21通り。2個とも赤になるのは(4×3)/2=6通り、2個とも白になるのは(3×2)/2=3通り。合わせて9通りなので、確率は 9/21 となり、約分して 3/7 です。" },
+            { visual: "🔴🔴🔴<br>⚪⚪⚪", text: "赤玉3個、白玉3個から同時に2個取り出します。<br>「異なる色」になる確率は？", correctNum: 9, correctDen: 15, 
+              explanation: "全部で6個から2個選ぶのは15通り。赤と白が1個ずつになるのは、赤(3個)から1個、白(3個)から1個選ぶので 3×3 = 9通りあります。確率は 9/15 となり、約分して 3/5 になります。" }
+        ],
+        4: [
+            { visual: "✌️✊✋", text: "3人で1回だけじゃんけんをします。<br>「1人だけが勝つ」確率は？", correctNum: 9, correctDen: 27, 
+              explanation: "3人の手の出し方は 3×3×3 = 27通りあります。1人だけが勝つ場合、勝者の選び方が3通り、その勝つ手（グー・チョキ・パー）が3通りあるので 3×3=9通り。確率は 9/27 で 1/3 です。" },
+            { visual: "✌️✊✋", text: "3人で1回だけじゃんけんをします。<br>「あいこ」になる確率は？", correctNum: 9, correctDen: 27, 
+              explanation: "手の出し方は全部で27通り。全員同じ手になるのが3通り、全員違う手になるのが(3×2×1)=6通り。合わせて9通りがあいこになります。したがって確率は 9/27 となり、約分して 1/3 です。" },
+            { visual: "🎯🎯<br>❌❌❌", text: "5本のくじの中に、当たりが2本あります。<br>同時に2本引くとき、<br>「2本とも当たり」になる確率は？", correctNum: 1, correctDen: 10, 
+              explanation: "5本から2本引く組み合わせは (5×4)/(2×1) = 10通り。当たりは2本しかないので、2本とも当たりになるのはその2本を選ぶ1通りだけです。したがって、確率は 1/10 になります。" },
+            { visual: "🎯🎯<br>❌❌❌", text: "5本のくじの中に、当たりが2本あります。<br>同時に2本引くとき、<br>「少なくとも1本は当たり」になる確率は？", correctNum: 7, correctDen: 10, 
+              explanation: "全10通りのうち、「少なくとも1本当たり」の反対は「2本ともはずれ」です。はずれ3本から2本引くのは3通り。よって当たりを含むのは 10-3 = 7通り。確率は 7/10 です。" },
+            { visual: "🃏", text: "ジョーカーを除くトランプ52枚から1枚引きます。<br>「絵札（J, Q, K）」が出る確率は？", correctNum: 12, correctDen: 52, 
+              explanation: "トランプは4つのマークがあり、それぞれに絵札（J, Q, K）が3枚ずつあります。絵札は全部で 4×3 = 12枚あるので、確率は 12/52 となり、約分して 3/13 になります。" }
+        ],
+        5: [
+            { visual: "1️⃣2️⃣3️⃣4️⃣5️⃣", text: "1〜5の数字カードから2枚を選んで<br>2桁の整数を作ります。<br>「偶数」になる確率は？", correctNum: 8, correctDen: 20, 
+              explanation: "5枚から2枚を選んで並べるので、全部で 5×4 = 20通りあります。偶数になるには一の位が2か4（2通り）で、十の位は残り4枚から選ぶので 4×2=8通り。確率は 8/20 で 2/5 です。" },
+            { visual: "1️⃣2️⃣3️⃣4️⃣", text: "1〜4の数字カードから2枚を選んで<br>2桁の整数を作ります。<br>「3の倍数」になる確率は？", correctNum: 4, correctDen: 12, 
+              explanation: "4枚を並べるので全部で 4×3 = 12通り。3の倍数になるのは「各位の数の和が3の倍数」のとき。組み合わせは (1,2)か(2,4)の2組。並べ方は各2通りで計4通り。確率は 4/12 で 1/3。" },
+            { visual: "🧍‍♂️🧍‍♀️🧍‍♂️🧍‍♀️", text: "A, B, C, Dの4人が横1列に並びます。<br>「AとBが隣り合う」確率は？", correctNum: 12, correctDen: 24, 
+              explanation: "4人の並び方は 4×3×2×1 = 24通り。(A,B)を1組と考えると、3組の並び方(3×2×1=6)にAとBの入れ替え(2通り)をかけて 6×2=12通り。確率は 12/24 となり 1/2 です。" },
+            { visual: "👑", text: "A, B, C, Dの4人から委員長と副委員長を選びます。<br>「Aがどちらかに選ばれる」確率は？", correctNum: 6, correctDen: 12, 
+              explanation: "委員長・副委員長の選び方は 4×3 = 12通りあります。Aが委員長になるのが3通り、Aが副委員長になるのが3通りで、合わせて6通り。確率は 6/12 となり、約分して 1/2 になります。" },
+            { visual: "🎲🪙", text: "サイコロ1個と硬貨1枚を同時に投げます。<br>「サイコロが偶数で、硬貨が表」<br>になる確率は？", correctNum: 3, correctDen: 12, 
+              explanation: "サイコロの目は6通り、硬貨は2通りで、全部で 6×2 = 12通り。サイコロが偶数(3通り)で、かつ硬貨が表(1通り)になるのは 3×1 = 3通りです。確率は 3/12 となり、約分して 1/4 です。" }
+        ]
+    };
+
+    // =========================================
+    // ダミー選択肢生成ロジック
+    // =========================================
+    
+    const fractionPool = [];
+    const possibleDenominators = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 18, 20, 21, 24, 27, 36, 52];
+    for (let d of possibleDenominators) {
+        for (let n = 1; n < d; n++) {
+            const simplified = simplifyFrac(n, d);
+            if (!fractionPool.some(f => f.num === simplified.num && f.den === simplified.den)) {
+                fractionPool.push(simplified);
+            }
+        }
+    }
+
+    function generateOptions(correctNum, correctDen) {
+        let options = [{ num: correctNum, den: correctDen, isCorrect: true }];
+        let availableDummies = fractionPool.filter(f => !(f.num === correctNum && f.den === correctDen));
+        
+        availableDummies.sort(() => Math.random() - 0.5);
+        for (let i = 0; i < 3; i++) {
+            options.push({ num: availableDummies[i].num, den: availableDummies[i].den, isCorrect: false });
+        }
+        
+        return options.sort(() => Math.random() - 0.5);
+    }
+
+    // =========================================
+    // 状態管理・進行ロジック
+    // =========================================
+    
+    const TOTAL_STAGES = 5;
+    let appState = {
+        unlockedLevel: 1,
+        clearedLevels: []
+    };
+    
+    let quizSession = {
+        active: false,
+        stageId: 1,
+        questionNumber: 1,
+        correctCount: 0,
+        totalQuestions: 5,
+        passBorder: 3,
+        questions: []
+    };
+    let overlayMode = 'feedback'; 
+
+    const savedData = localStorage.getItem('probabilityAppSave');
+    if(savedData) {
+        try {
+            appState = JSON.parse(savedData);
+        } catch (e) {
+            console.error("Save data corrupted");
+        }
+    }
+
+    function switchScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        
+        const titles = { 'screen-map': 'ステージマップ', 'screen-quiz': 'クイズに挑戦！' };
+        document.getElementById('header-title').textContent = titles[screenId];
+    }
+
+    function goHome() {
+        renderMap();
+        switchScreen('screen-map');
+    }
+
+    function renderMap() {
+        const container = document.getElementById('map-nodes');
+        container.innerHTML = '';
+
+        for (let i = 1; i <= TOTAL_STAGES; i++) {
+            if (i > 1) {
+                const line = document.createElement('div');
+                const isLineActive = i <= appState.unlockedLevel;
+                line.className = `path-line ${isLineActive ? 'unlocked' : ''}`;
+                container.appendChild(line);
+            }
+
+            const node = document.createElement('div');
+            const isUnlocked = i <= appState.unlockedLevel;
+            const isCleared = appState.clearedLevels.includes(i);
+
+            node.className = `stage-node ${isUnlocked ? 'unlocked' : ''} ${isCleared ? 'cleared' : ''}`;
+            node.innerHTML = `
+                ${i}
+                <div class="star-icon">★</div>
+            `;
+            
+            if (isUnlocked) {
+                node.onclick = () => startStage(i);
+            }
+            container.appendChild(node);
+        }
+    }
+
+    function startStage(stageId) {
+        let stageQList = [...STAGE_QUESTIONS[stageId]].sort(() => Math.random() - 0.5);
+
+        quizSession = {
+            active: true,
+            stageId: stageId,
+            questionNumber: 1,
+            correctCount: 0,
+            totalQuestions: 5,
+            passBorder: 3,
+            questions: stageQList
+        };
+        showQuestion();
+        switchScreen('screen-quiz');
+    }
+
+    function showQuestion() {
+        const stageId = quizSession.stageId;
+        const qIndex = quizSession.questionNumber - 1;
+        const rawQuestion = quizSession.questions[qIndex];
+
+        document.getElementById('quiz-subtitle').textContent = `Stage ${stageId}: ${STAGE_TITLES[stageId]}`;
+        document.getElementById('quiz-progress').textContent = `(${quizSession.questionNumber}/${quizSession.totalQuestions}問目)`;
+        
+        document.getElementById('q-visual').innerHTML = rawQuestion.visual;
+        document.getElementById('q-text').innerHTML = rawQuestion.text;
+
+        const simplified = simplifyFrac(rawQuestion.correctNum, rawQuestion.correctDen);
+        const options = generateOptions(simplified.num, simplified.den);
+
+        const optionsArea = document.getElementById('options-area');
+        optionsArea.innerHTML = '';
+
+        options.forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = 'option-btn';
+            btn.innerHTML = formatFracHTML(opt.num, opt.den);
+            btn.onclick = () => checkAnswer(opt.isCorrect);
+            optionsArea.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(isCorrect) {
+        overlayMode = 'feedback';
+        const qCard = document.getElementById('q-card');
+        const currentQ = quizSession.questions[quizSession.questionNumber - 1];
+
+        if (isCorrect) {
+            quizSession.correctCount++;
+            document.getElementById('res-emoji').textContent = "🎉";
+            document.getElementById('res-text').innerHTML = "せいかい！";
+            document.getElementById('res-text').style.color = "var(--primary-dark)";
+        } else {
+            qCard.classList.remove('shake');
+            void qCard.offsetWidth;
+            qCard.classList.add('shake');
+
+            document.getElementById('res-emoji').textContent = "🤔";
+            document.getElementById('res-text').innerHTML = "おしい！ちがうよ";
+            document.getElementById('res-text').style.color = "var(--text-main)";
+        }
+
+        // 解説のセットと表示
+        document.getElementById('explanation-text').innerHTML = currentQ.explanation;
+        document.getElementById('res-explanation').style.display = "block";
+
+        if (quizSession.questionNumber >= quizSession.totalQuestions) {
+            document.getElementById('res-btn').textContent = "結果を見る";
+        } else {
+            document.getElementById('res-btn').textContent = "次の問題へ";
+        }
+
+        setTimeout(() => {
+            document.getElementById('overlay').classList.add('show');
+        }, 200);
+    }
+
+    function closeOverlay() {
+        document.getElementById('overlay').classList.remove('show');
+        
+        if (overlayMode === 'feedback') {
+            if (quizSession.questionNumber >= quizSession.totalQuestions) {
+                setTimeout(showResult, 300);
+            } else {
+                quizSession.questionNumber++;
+                setTimeout(showQuestion, 300);
+            }
+        } else if (overlayMode === 'result') {
+            goHome();
+        }
+    }
+
+    function showResult() {
+        overlayMode = 'result';
+        const isCleared = quizSession.correctCount >= quizSession.passBorder;
+        
+        // 結果画面では解説を非表示にする
+        document.getElementById('res-explanation').style.display = "none";
+        
+        document.getElementById('res-emoji').textContent = isCleared ? "🏆" : "💦";
+        
+        let resultHtml = `${quizSession.correctCount}問せいかい！<br>`;
+        if (isCleared) {
+            resultHtml += `<span style="font-size:1.3rem; color:var(--primary-dark);">ステージクリア！✨</span>`;
+            fireConfetti();
+            
+            if (!appState.clearedLevels.includes(quizSession.stageId)) {
+                appState.clearedLevels.push(quizSession.stageId);
+            }
+            if (quizSession.stageId === appState.unlockedLevel && quizSession.stageId < TOTAL_STAGES) {
+                appState.unlockedLevel++;
+            }
+            localStorage.setItem('probabilityAppSave', JSON.stringify(appState));
+        } else {
+            resultHtml += `<span style="font-size:1.3rem; color:var(--danger);">ざんねん…もういちど！</span>`;
+        }
+        
+        document.getElementById('res-text').innerHTML = resultHtml;
+        document.getElementById('res-text').style.color = "var(--text-main)";
+        document.getElementById('res-btn').textContent = "マップへ戻る";
+        
+        document.getElementById('overlay').classList.add('show');
+    }
+
+    // =========================================
+    // エフェクト
+    // =========================================
+    function fireConfetti() {
+        const colors = ['#EF476F', '#FFD166', '#06D6A0', '#118AB2'];
+        for (let i = 0; i < 40; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * 100 + '%';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.animationDuration = (Math.random() * 1.5 + 1) + 's';
+            
+            const size = Math.random() * 8 + 6;
+            confetti.style.width = size + 'px';
+            confetti.style.height = (Math.random() > 0.5 ? size : size * 2) + 'px';
+            if (Math.random() > 0.5) confetti.style.borderRadius = '50%';
+
+            document.body.appendChild(confetti);
+            setTimeout(() => confetti.remove(), 2500);
+        }
+    }
+
+    // =========================================
+    // 初期化
+    // =========================================
+    renderMap();
+
+</script>
+</body>
+</html>
